@@ -1,0 +1,8 @@
+**/node_modules
+apps
+packages
+backend/vendor
+backend/.env
+backend/storage/logs/*
+backend/storage/app/private/*
+backend/bootstrap/cache/*.php

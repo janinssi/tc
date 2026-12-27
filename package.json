@@ -1,0 +1,12 @@
+{
+  "name": "timecapsule-root",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "start": "npm run start -w apps/timecapsule",
+    "typecheck": "tsc --noEmit -p apps/timecapsule",
+    "test": "tsx --test packages/*/test/*.test.ts",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": { "tsx": "^4.21.0", "@types/node": "^22.0.0" }
+}

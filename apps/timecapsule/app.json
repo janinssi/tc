@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "TimeCapsule",
+    "slug": "timecapsule",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ai.timecapsule.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "ai.timecapsule.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-video",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-image",
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "TimeCapsule records your spoken instructions and authorised voice samples."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "TimeCapsule uses the camera to photograph pictures you want to animate.",
+          "photosPermission": "TimeCapsule needs the photo you choose to animate.",
+          "microphonePermission": "TimeCapsule records your spoken instructions and authorised voice samples."
+        }
+      ]
+    ],
+    "scheme": "timecapsule"
+  }
+}

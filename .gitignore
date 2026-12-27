@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.expo/
+.env
+.env.local
+/apps/timecapsule/android/
+/apps/timecapsule/ios/
+*.log
+expo-env.d.ts

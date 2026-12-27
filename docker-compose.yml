@@ -1,0 +1,83 @@
+# Local development. For production add HTTPS, real secrets, S3 storage, mail and real AI providers.
+name: timecapsule
+
+x-app: &app
+  image: timecapsule-api
+  environment:
+    APP_ENV: local
+    APP_DEBUG: "false"
+    LOG_CHANNEL: stderr
+    DB_CONNECTION: pgsql
+    DB_HOST: postgres
+    DB_DATABASE: timecapsule
+    DB_USERNAME: timecapsule
+    DB_PASSWORD: timecapsule
+    CACHE_STORE: database
+    SESSION_DRIVER: array
+    QUEUE_CONNECTION: sync
+    MAIL_MAILER: log
+    TIMECAPSULE_AI_PROVIDER: fake
+  volumes:
+    - storage:/srv/storage
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: timecapsule
+      POSTGRES_USER: timecapsule
+      POSTGRES_PASSWORD: timecapsule
+    volumes:
+      - database:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432" # This computer only; 5433 avoids a local PostgreSQL.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U timecapsule -d timecapsule"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    <<: *app
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1',9000)?0:1);"]
+      interval: 3s
+      retries: 40
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8000:80" # Reachable from your phone on the same Wi-Fi.
+    volumes:
+      - ./infrastructure/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    pull_policy: never
+    command: php artisan timecapsule:work
+    depends_on:
+      app:
+        condition: service_healthy
+
+  scheduler:
+    <<: *app
+    pull_policy: never
+    command: php artisan schedule:work
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  database:
+  storage:
