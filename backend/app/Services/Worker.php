@@ -33,6 +33,8 @@ class Worker
         } catch (Throwable $e) {
             Log::error('Generation failed', ['generation' => $generation->id, 'error' => $e->getMessage()]);
             self::fail($generation->id, $e instanceof ApiError ? $e->errorCode : 'processing_error');
+            // Keep the provider request ids of failed attempts too: they may have been billed.
+            VideoGeneration::where('id', $generation->id)->update(['stage_details' => json_encode($this->details())]);
         } finally {
             File::deleteDirectory($dir);
         }
@@ -66,21 +68,19 @@ class Worker
         if (! $this->advance($g, 'preparing', 'submitted')) {
             return;
         }
+        $plan = $this->ai->plan($g->prompt_snapshot, $locale);
         $script = null;
         $speech = null;
         if ($project->voice_reference_id) {
-            $script = $this->ai->writeScript($g->prompt_snapshot, $locale);
-            // Checked again immediately before the voice is used.
-            $this->requireConsent($g, 'voice_synthesis', $project->voice_reference_id);
-            $reference = $this->fetch($project->voice_reference_id, "{$dir}/reference");
-            if ($this->ai->synthesizeSpeech($script, $reference, "{$dir}/speech.wav")) {
-                $speech = "{$dir}/speech.wav";
-            }
+            $speech = $this->speak($g, $project->voice_reference_id, $plan['script'], $dir);
+            $script = $speech ? $plan['script'] : null;
         }
         // The video lasts as long as the speech, when there is speech.
         $seconds = $speech ? (int) ceil($this->duration($speech)) : $g->duration_seconds;
         $video = "{$dir}/video.mp4";
-        $this->ai->animate($prepared, $g->prompt_snapshot, $speech, $seconds, $video);
+        // Checked again immediately before the photo leaves for the video service.
+        $this->requireConsent($g, 'ai_processing');
+        $this->ai->animate($prepared, $plan['motion'], $speech, $seconds, $video);
 
         if (! $this->advance($g, 'submitted', 'ingesting')) {
             return;
@@ -94,7 +94,7 @@ class Worker
         $this->store($video, $keys['video_key']);
         $this->store($poster, $keys['poster_key']);
         if ($speech) {
-            $keys['speech_key'] = "{$base}/speech.wav";
+            $keys['speech_key'] = "{$base}/speech.mp3";
             $this->store($speech, $keys['speech_key']);
         }
 
@@ -103,7 +103,7 @@ class Worker
                 'status' => 'ready',
                 'script_text' => $script,
                 'duration_seconds' => $measured,
-                'stage_details' => json_encode(['provider' => class_basename($this->ai), 'simulated' => $this->ai->simulated()]),
+                'stage_details' => json_encode($this->details()),
                 'updated_at' => now(),
             ]);
             if ($updated) {
@@ -118,6 +118,25 @@ class Worker
         }
     }
 
+    /** Returns the path of the new speech, or null when the provider makes no voice. */
+    private function speak(VideoGeneration $g, string $uploadId, string $script, string $dir): ?string
+    {
+        // Checked again immediately before the voice is used.
+        $this->requireConsent($g, 'voice_synthesis', $uploadId);
+        $upload = MediaUpload::findOrFail($uploadId);
+        $voiceId = $upload->provider_voice_id
+            ?? $this->ai->cloneVoice($this->fetch($uploadId, "{$dir}/reference"));
+        if (! $voiceId) {
+            return null;
+        }
+        $speech = "{$dir}/speech.mp3";
+        $this->ai->synthesizeSpeech($script, $voiceId, $speech);
+        // Saved only after speech worked: an unused cloned voice expires at the provider.
+        $upload->update(['provider_voice_id' => $voiceId]);
+
+        return $speech;
+    }
+
     public static function fail(string $generationId, string $code): void
     {
         DB::transaction(function () use ($generationId, $code) {
@@ -127,6 +146,11 @@ class Worker
                 DB::table('usage_entries')->where('video_generation_id', $generationId)->update(['credit_state' => 'released']);
             }
         });
+    }
+
+    private function details(): array
+    {
+        return ['provider' => class_basename($this->ai), 'simulated' => $this->ai->simulated(), 'requests' => $this->ai->takeRequestLog()];
     }
 
     private function advance(VideoGeneration $g, string $from, string $to): bool

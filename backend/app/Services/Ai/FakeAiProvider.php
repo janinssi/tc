@@ -19,16 +19,30 @@ class FakeAiProvider implements AiProvider
             : 'Make Grandma smile and wish me a happy birthday.';
     }
 
-    public function writeScript(string $instructions, string $locale): string
+    public function minReferenceSeconds(): int
     {
-        return $locale === 'de'
-            ? 'Alles Gute zum Geburtstag, mein Schatz. Ich wünsche dir einen Tag voller Lachen.'
-            : 'Happy birthday, my darling. I hope your day is filled with laughter.';
+        return 0;
     }
 
-    public function synthesizeSpeech(string $script, string $referencePath, string $outPath): bool
+    public function plan(string $instructions, string $locale): array
     {
-        return false; // Never substitute another voice.
+        $script = $locale === 'de'
+            ? 'Alles Gute zum Geburtstag, mein Schatz. Ich wünsche dir einen Tag voller Lachen.'
+            : 'Happy birthday, my darling. I hope your day is filled with laughter.';
+
+        return ['script' => $script, 'motion' => $instructions];
+    }
+
+    public function cloneVoice(string $referencePath): ?string
+    {
+        return null; // Never substitute another voice.
+    }
+
+    public function synthesizeSpeech(string $script, string $voiceId, string $outPath): void {}
+
+    public function takeRequestLog(): array
+    {
+        return [];
     }
 
     public function animate(string $photoPath, string $motionPrompt, ?string $speechPath, int $seconds, string $outPath): void
@@ -38,7 +52,7 @@ class FakeAiProvider implements AiProvider
             ? ",drawtext=fontfile={$font}:text='TEST VIDEO - NO AI':fontsize=28:fontcolor=white:box=1:boxcolor=black@0.6:x=w-tw-20:y=h-th-20"
             : '';
         $frames = $seconds * 25;
-        $filter = "scale=1600:1200:force_original_aspect_ratio=decrease,pad=1600:1200:(ow-iw)/2:(oh-ih)/2:color=0x2c1159,"
+        $filter = 'scale=1600:1200:force_original_aspect_ratio=decrease,pad=1600:1200:(ow-iw)/2:(oh-ih)/2:color=0x2c1159,'
             ."zoompan=z='min(1+on*0.0004,1.1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={$frames}:s=960x720:fps=25{$mark}";
 
         Process::timeout(240)->run([

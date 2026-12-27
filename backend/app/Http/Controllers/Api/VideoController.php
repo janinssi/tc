@@ -6,6 +6,7 @@ use App\Models\VideoGeneration;
 use App\Support\ApiError;
 use App\Support\Media;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class VideoController
@@ -34,7 +35,7 @@ class VideoController
             'video_generation_id' => $r->video_generation_id,
             'title' => $r->title,
             'poster_url' => Media::link($r->poster_key),
-            'selected_at' => \Illuminate\Support\Carbon::parse($r->selected_at)->toIso8601ZuluString(),
+            'selected_at' => Carbon::parse($r->selected_at)->toIso8601ZuluString(),
         ], $rows);
     }
 

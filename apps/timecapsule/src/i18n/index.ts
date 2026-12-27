@@ -149,6 +149,8 @@ export const en = {
   err_not_ready: 'This video is not ready yet.',
   err_idempotency_mismatch: 'Something changed while sending. Please try again.',
   err_network: 'No connection. Check your internet and try again. You will not be charged twice.',
+  err_voice_too_short: 'The voice sample is too short. Use at least 10 seconds of clear speech.',
+  err_provider_error: 'The AI service did not respond properly. Please try again.',
   err_server: 'Something went wrong on our side. Please try again.',
   err_permission: 'Permission was not given. You can change this in your device settings.',
 };

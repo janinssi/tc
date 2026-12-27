@@ -6,10 +6,12 @@ use App\Models\MediaUpload;
 use App\Models\MemoryProject;
 use App\Models\User;
 use App\Models\VideoGeneration;
+use App\Services\Ai\AiProvider;
 use App\Support\ApiError;
 use App\Support\Consents;
 use App\Support\Media;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Process;
 
 /** Accepting paid work: permissions, attempt limit, request key and credit in one transaction. */
 class Generations
@@ -22,7 +24,7 @@ class Generations
             }
             $this->ownUpload($user, $input['photo_upload_id'], 'photo');
             if (! empty($input['voice_reference_id'])) {
-                $this->ownUpload($user, $input['voice_reference_id'], 'voice_reference');
+                $this->longEnough($this->ownUpload($user, $input['voice_reference_id'], 'voice_reference'));
             }
             $spoken = empty($input['prompt_upload_id']) ? null : $this->ownUpload($user, $input['prompt_upload_id'], 'spoken_prompt');
 
@@ -107,13 +109,33 @@ class Generations
             DB::table('usage_entries')->insert([
                 'user_id' => $user->id,
                 'video_generation_id' => $generation->id,
-                'reserved_usd' => $seconds * config('timecapsule.usd_per_video_second'),
+                'reserved_usd' => $seconds * config($project->voice_reference_id ? 'timecapsule.usd_per_talking_second' : 'timecapsule.usd_per_video_second'),
                 'credit_state' => 'reserved',
                 'created_at' => now(),
             ]);
 
             return $this->queued($generation);
         });
+    }
+
+    /** Refused before a credit is used, not after the worker has started. */
+    private function longEnough(MediaUpload $sample): void
+    {
+        $minimum = app(AiProvider::class)->minReferenceSeconds();
+        if (! $minimum) {
+            return;
+        }
+        $path = tempnam(sys_get_temp_dir(), 'tc');
+        try {
+            file_put_contents($path, Media::disk()->get($sample->object_key));
+            // Decoding gives the length even for recordings whose header has none (browser WebM).
+            $wav = Process::run([config('timecapsule.ffmpeg'), '-loglevel', 'error', '-i', $path, '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-']);
+            if (strlen($wav->output()) / 16000 < $minimum) {
+                ApiError::throw('voice_too_short', 422);
+            }
+        } finally {
+            @unlink($path);
+        }
     }
 
     private function ownUpload(User $user, string $id, string $kind): MediaUpload

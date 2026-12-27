@@ -151,6 +151,8 @@ export const de: Record<Key, string> = {
   err_not_ready: 'Dieses Video ist noch nicht fertig.',
   err_idempotency_mismatch: 'Beim Senden hat sich etwas geändert. Bitte erneut versuchen.',
   err_network: 'Keine Verbindung. Bitte Internet prüfen und erneut versuchen. Es wird nicht doppelt berechnet.',
+  err_voice_too_short: 'Die Stimmprobe ist zu kurz. Bitte mindestens 10 Sekunden deutliche Sprache verwenden.',
+  err_provider_error: 'Der KI-Dienst hat nicht richtig geantwortet. Bitte erneut versuchen.',
   err_server: 'Bei uns ist etwas schiefgelaufen. Bitte erneut versuchen.',
   err_permission: 'Keine Berechtigung. Sie können das in den Geräteeinstellungen ändern.',
 };

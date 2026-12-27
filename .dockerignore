@@ -6,3 +6,4 @@ backend/.env
 backend/storage/logs/*
 backend/storage/app/private/*
 backend/bootstrap/cache/*.php
+.env
